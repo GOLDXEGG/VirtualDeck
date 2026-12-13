@@ -5,7 +5,7 @@
 <h1 align="center">VirtualDeck</h1>
 
 <p align="center">
-  画面に浮かぶ、Stream Deck 風のボタン板<br>
+  画面に浮かぶ、ワンクリックで操作できるボタン板<br>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4.svg" alt="Windows 10 | 11">
   <img src="https://img.shields.io/badge/macOS-13%2B-555555.svg" alt="macOS 13+">

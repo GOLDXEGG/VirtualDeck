@@ -6,7 +6,7 @@
   <img src="assets/settings.png" alt="設定画面" height="260">
 </p>
 
-画面に浮かぶ、Stream Deck 風のボタン板の Mac 版です。Swift + AppKit のネイティブアプリで、設定ファイル `deck.json` の書式は Windows 版と共通です（項目の一覧はリポジトリ直下の [README](../README.md) を参照）。
+画面に浮かぶ、ワンクリックで操作できるボタン板の Mac 版です。Swift + AppKit のネイティブアプリで、設定ファイル `deck.json` の書式は Windows 版と共通です（項目の一覧はリポジトリ直下の [README](../README.md) を参照）。
 
 ## 対応OS
 
