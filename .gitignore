@@ -1,0 +1,20 @@
+# ビルド成果物（build.ps1 で作る）
+*.exe
+*.pdb
+
+# 個人の設定・状態（初回起動時に自動生成される）
+deck.json
+deck.pos
+deck.txt
+deck.txt.bak
+*.tmp
+
+# 自分で入れたボタン用の画像
+icons/*
+!icons/.gitkeep
+
+# エディタ・OS
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini
