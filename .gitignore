@@ -11,8 +11,8 @@ deck.txt.bak
 *.tmp
 
 # 自分で入れたボタン用の画像
-icons/*
-!icons/.gitkeep
+**/icons/*
+!**/icons/.gitkeep
 
 # エディタ・OS
 .vs/

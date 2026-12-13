@@ -5,7 +5,7 @@
 <h1 align="center">VirtualDeck</h1>
 
 <p align="center">
-  画面に浮かぶ、Stream Deck 風のボタン板（Windows 用）<br>
+  画面に浮かぶ、Stream Deck 風のボタン板<br>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4.svg" alt="Windows 10 | 11">
   <img src="https://img.shields.io/badge/.NET%20Framework-4.x-512bd4.svg" alt=".NET Framework 4.x">
@@ -19,6 +19,15 @@
 
 ボタンを押すと、アプリやWebページを開いたり、ショートカットキーや定型文を送ったりできます。
 専用のハードウェアは要りません。いつも画面の端に置いておける、小さなランチャー兼マクロパッドです。
+
+## 対応OS
+
+| OS | 場所 | 状態 |
+| --- | --- | --- |
+| Windows 10 / 11 | [`windows/`](windows) | 利用可能 |
+| macOS | `mac/` | 準備中 |
+
+以下は Windows 版の説明です。
 
 ## 特長
 
@@ -36,15 +45,15 @@
 
 ### 1. ビルド
 
-リポジトリを取得して、フォルダ内で `build.ps1` を実行します。
+リポジトリを取得して、`windows` フォルダで `build.ps1` を実行します。
 
 ```powershell
-git clone https://github.com/<ユーザー名>/VirtualDeck.git
-cd VirtualDeck
+git clone https://github.com/GOLDXEGG/VirtualDeck.git
+cd VirtualDeck\windows
 .\build.ps1
 ```
 
-`VirtualDeck.exe` ができます。
+`windows` フォルダに `VirtualDeck.exe` ができます。以降のコマンドもこのフォルダで実行します。
 
 > スクリプトの実行が止められる場合は、そのウィンドウでだけ許可してから実行してください。
 > ```powershell
@@ -161,13 +170,15 @@ GUIを使わず直接書くこともできます。保存すると自動で反�
 
 ```
 VirtualDeck/
-├─ VirtualDeck.cs    ボタン板本体・キー送信・自動起動
-├─ Config.cs         設定データと deck.json の読み書き
-├─ SettingsForm.cs   設定画面
-├─ build.ps1         ビルドスクリプト
-├─ startup.ps1       自動起動の登録／解除
-├─ assets/           アイコンとスクリーンショット
-└─ icons/            ボタン用の画像を置く場所
+├─ assets/               アプリのアイコンとスクリーンショット（各OS共通）
+├─ windows/              Windows 版
+│  ├─ VirtualDeck.cs     ボタン板本体・キー送信・自動起動
+│  ├─ Config.cs          設定データと deck.json の読み書き
+│  ├─ SettingsForm.cs    設定画面
+│  ├─ build.ps1          ビルドスクリプト
+│  ├─ startup.ps1        自動起動の登録／解除
+│  └─ icons/             ボタン用の画像を置く場所
+└─ mac/                  macOS 版（準備中）
 ```
 
 次のファイルは実行時に作られる個人用のデータなので、Git には含めません（`.gitignore` 済み）。
