@@ -25,7 +25,8 @@ class SettingsForm : Form
         "folder … フォルダを開く",
         "cmd    … コマンドを裏で実行",
         "keys   … キー操作を送る",
-        "text   … 文字を入力する"
+        "text   … 文字を入力する",
+        "gather … ウィンドウを1つのモニターに集める"
     };
     static readonly string[] TypeHints =
     {
@@ -34,7 +35,8 @@ class SettingsForm : Form
         "対象: フォルダのパス。%USERPROFILE% などの環境変数も使えます。",
         "対象: コマンドプロンプトで実行するコマンド。ウィンドウは出ません。\n例: shutdown /s /t 60",
         "対象: 送るキー。「キー記録」を押してから実際のキーを押すと自動入力されます。\n例: ctrl+c / win+shift+s / ctrl+c ctrl+v（空白で連続）\n特殊: mute volup voldown play next prev stop",
-        "対象: 入力したい文字（日本語OK）。改行は Enter が送られます。\n入力欄で改行するには Ctrl+Enter ではなく普通に Enter でOK。"
+        "対象: 入力したい文字（日本語OK）。改行は Enter が送られます。\n入力欄で改行するには Ctrl+Enter ではなく普通に Enter でOK。",
+        "開いているウィンドウを全部1つのモニターに移します（最大化・最小化の状態はそのまま）。\n対象: 空欄ならメインモニター。数字を書くと、Windowsの設定画面のディスプレイ番号のモニターへ集めます。"
     };
     static readonly string[] IconStyles = { "", "full", "image" };
     static readonly string[] TextPositions = { "", "center", "top", "none" };

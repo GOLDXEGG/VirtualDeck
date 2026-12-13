@@ -77,7 +77,7 @@ class DeckConfig
 
 static class ConfigIO
 {
-    public static readonly string[] Types = { "run", "url", "folder", "cmd", "keys", "text" };
+    public static readonly string[] Types = { "run", "url", "folder", "cmd", "keys", "text", "gather" };
 
     // ---- 読み込み ----
     public static DeckConfig Load(string path)
@@ -136,7 +136,7 @@ static class ConfigIO
     static readonly string[] Help =
     {
         "このファイルを保存するとボタン板に自動で反映されます（設定画面からも編集できます）",
-        "type: run=アプリ/ファイル, url=Webページ, folder=フォルダ, cmd=コマンド, keys=キー操作, text=文字入力",
+        "type: run=アプリ/ファイル, url=Webページ, folder=フォルダ, cmd=コマンド, keys=キー操作, text=文字入力, gather=全ウィンドウを1つのモニターに集める（target 空=メイン / 数字=その番号のモニター）",
         "keys の例: ctrl+c / win+shift+s / ctrl+c ctrl+v（空白区切りで連続）/ mute volup voldown play next prev",
         "label と text の改行は \\n、color は #RRGGBB（空なら標準色）、target には %USERPROFILE% などの環境変数も使えます",
         "icon: 画像のパス（png/jpg/gif/ico/exe、アニメGIFも動きます。相対パスは VirtualDeck.exe のフォルダ基準）、iconStyle: \"full\"=全面＋文字 / \"image\"=画像がボタンになる（文字は画像に重ねる）",

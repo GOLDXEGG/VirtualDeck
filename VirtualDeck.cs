@@ -619,8 +619,17 @@ class DeckForm : Form
                 case "text":
                     Keys2.SendText(it.Target);
                     break;
+                case "gather":
+                    {
+                        int failed;
+                        int moved = WindowGather.Run(it.Target, out failed);
+                        if (failed > 0)
+                            tray.ShowBalloonTip(4000, "VirtualDeck", moved + " 個移動しました。" + failed +
+                                " 個は移動できませんでした（管理者権限で動いているウィンドウなど）", ToolTipIcon.Info);
+                        break;
+                    }
                 default:
-                    throw new Exception("不明な種類: " + it.Type +"（run / url / folder / cmd / keys / text）");
+                    throw new Exception("不明な種類: " + it.Type + "（run / url / folder / cmd / keys / text / gather）");
             }
         }
         catch (Exception ex)
@@ -722,6 +731,172 @@ class DeckForm : Form
             e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
     }
 
+}
+
+// 開いているウィンドウを1つのモニターに集める
+static class WindowGather
+{
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct WINDOWPLACEMENT { public int length, flags, showCmd; public POINT ptMin, ptMax; public RECT rcNormal; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct MONITORINFOEX
+    {
+        public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szDevice;
+    }
+    delegate bool EnumWindowsProc(IntPtr h, IntPtr l);
+    delegate bool EnumMonitorsProc(IntPtr hMon, IntPtr hdc, IntPtr rect, IntPtr l);
+
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc f, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, EnumMonitorsProc f, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr hMon, ref MONITORINFOEX mi);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
+    [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder sb, int max);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT wp);
+    [DllImport("user32.dll")] static extern bool SetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT wp);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int val, int size);
+
+    class Mon { public IntPtr Handle; public Rectangle Work; public bool Primary; public string Device; }
+
+    static readonly string[] SkipClasses = { "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd" };
+
+    // target: 空 / "primary" = メインモニター、数字 = 設定画面のディスプレイ番号
+    // 戻り値: 移動できた数。failed には移動できなかった数（管理者権限のウィンドウなど）
+    public static int Run(string target, out int failed)
+    {
+        failed = 0;
+        IntPtr oldCtx = IntPtr.Zero;
+        bool ctxSet = false;
+        try
+        {
+            // 異なる拡大率のモニターでも正しい座標で扱えるよう、この処理の間だけ Per-Monitor DPI 対応にする
+            try { oldCtx = SetThreadDpiAwarenessContext(new IntPtr(-4)); ctxSet = oldCtx != IntPtr.Zero; } catch (EntryPointNotFoundException) { }
+            return Gather(target, ref failed);
+        }
+        finally
+        {
+            if (ctxSet) SetThreadDpiAwarenessContext(oldCtx);
+        }
+    }
+
+    static List<Mon> Monitors()
+    {
+        List<Mon> list = new List<Mon>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate (IntPtr hMon, IntPtr hdc, IntPtr r, IntPtr l)
+        {
+            MONITORINFOEX mi = new MONITORINFOEX();
+            mi.cbSize = Marshal.SizeOf(typeof(MONITORINFOEX));
+            if (GetMonitorInfo(hMon, ref mi))
+            {
+                Mon m = new Mon();
+                m.Handle = hMon;
+                m.Work = Rectangle.FromLTRB(mi.rcWork.Left, mi.rcWork.Top, mi.rcWork.Right, mi.rcWork.Bottom);
+                m.Primary = (mi.dwFlags & 1) != 0;
+                m.Device = mi.szDevice ?? "";
+                list.Add(m);
+            }
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
+    static Mon PickTarget(List<Mon> mons, string target)
+    {
+        string t = (target ?? "").Trim().ToLowerInvariant();
+        int n;
+        if (int.TryParse(t, out n) && n >= 1)
+        {
+            foreach (Mon m in mons)
+                if (m.Device.EndsWith("DISPLAY" + n, StringComparison.OrdinalIgnoreCase)) return m;
+            if (n <= mons.Count) return mons[n - 1];
+            throw new Exception("モニター " + n + " が見つかりません（接続数: " + mons.Count + "）");
+        }
+        foreach (Mon m in mons) if (m.Primary) return m;
+        return mons[0];
+    }
+
+    static bool IsCandidate(IntPtr h, uint myPid)
+    {
+        if (!IsWindowVisible(h)) return false;
+        if (GetWindow(h, 4 /*GW_OWNER*/) != IntPtr.Zero) return false;
+        if ((GetWindowLong(h, -20 /*GWL_EXSTYLE*/) & 0x80 /*WS_EX_TOOLWINDOW*/) != 0) return false;
+        if (GetWindowTextLength(h) == 0) return false;
+        int cloaked;
+        if (DwmGetWindowAttribute(h, 14 /*DWMWA_CLOAKED*/, out cloaked, 4) == 0 && cloaked != 0) return false;
+        uint pid;
+        GetWindowThreadProcessId(h, out pid);
+        if (pid == myPid) return false;
+        StringBuilder sb = new StringBuilder(64);
+        GetClassName(h, sb, sb.Capacity);
+        return Array.IndexOf(SkipClasses, sb.ToString()) < 0;
+    }
+
+    static int Gather(string target, ref int failed)
+    {
+        List<Mon> mons = Monitors();
+        if (mons.Count == 0) return 0;
+        Mon dest = PickTarget(mons, target);
+        Mon primary = mons.Find(delegate (Mon m) { return m.Primary; }) ?? mons[0];
+        uint myPid = (uint)Process.GetCurrentProcess().Id;
+
+        List<IntPtr> windows = new List<IntPtr>();
+        EnumWindows(delegate (IntPtr h, IntPtr l) { if (IsCandidate(h, myPid)) windows.Add(h); return true; }, IntPtr.Zero);
+
+        int moved = 0;
+        foreach (IntPtr h in windows)
+        {
+            IntPtr hm = MonitorFromWindow(h, 2 /*NEAREST*/);
+            if (hm == dest.Handle) continue;
+            Mon src = mons.Find(delegate (Mon m) { return m.Handle == hm; });
+            if (src == null) continue;
+
+            WINDOWPLACEMENT wp = new WINDOWPLACEMENT();
+            wp.length = Marshal.SizeOf(typeof(WINDOWPLACEMENT));
+            if (!GetWindowPlacement(h, ref wp)) { failed++; continue; }
+
+            // 通常時の位置（ワークスペース座標 = メインモニターの作業領域が原点）をスクリーン座標に
+            int ox = primary.Work.Left, oy = primary.Work.Top;
+            Rectangle r = Rectangle.FromLTRB(wp.rcNormal.Left + ox, wp.rcNormal.Top + oy, wp.rcNormal.Right + ox, wp.rcNormal.Bottom + oy);
+            // 元のモニターでの相対位置を保ったまま移し、はみ出す分は詰める
+            int w = Math.Min(r.Width, dest.Work.Width), hh = Math.Min(r.Height, dest.Work.Height);
+            int x = dest.Work.Left + (r.Left - src.Work.Left);
+            int y = dest.Work.Top + (r.Top - src.Work.Top);
+            x = Math.Max(dest.Work.Left, Math.Min(x, dest.Work.Right - w));
+            y = Math.Max(dest.Work.Top, Math.Min(y, dest.Work.Bottom - hh));
+
+            bool ok;
+            if (IsIconic(h))
+            {
+                wp.rcNormal = new RECT { Left = x - ox, Top = y - oy, Right = x - ox + w, Bottom = y - oy + hh };
+                wp.showCmd = 7; // SW_SHOWMINNOACTIVE: 最小化のまま、戻したときに移動先に出る
+                ok = SetWindowPlacement(h, ref wp);
+            }
+            else if (IsZoomed(h))
+            {
+                ShowWindow(h, 4 /*SW_SHOWNOACTIVATE: 一度元に戻す*/);
+                ok = SetWindowPos(h, IntPtr.Zero, x, y, w, hh, 0x0014 /*NOZORDER|NOACTIVATE*/);
+                ShowWindow(h, 3 /*SW_MAXIMIZE*/);
+            }
+            else
+            {
+                ok = SetWindowPos(h, IntPtr.Zero, x, y, w, hh, 0x0014 /*NOZORDER|NOACTIVATE*/);
+            }
+            if (ok && MonitorFromWindow(h, 2) == dest.Handle) moved++; else failed++;
+        }
+        return moved;
+    }
 }
 
 // Windows 起動時の自動起動（HKCU の Run キー。管理者権限は不要）
