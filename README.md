@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/app.png" width="112" alt="VirtualDeck のアイコン">
+  <img src="windows/assets/app.png" width="112" alt="VirtualDeck のアイコン">
 </p>
 
 <h1 align="center">VirtualDeck</h1>
@@ -12,9 +12,9 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshot.png" alt="ボタン板" height="300">
+  <img src="windows/assets/screenshot.png" alt="ボタン板" height="300">
   &nbsp;
-  <img src="assets/settings.png" alt="設定画面" height="300">
+  <img src="windows/assets/settings.png" alt="設定画面" height="300">
 </p>
 
 ボタンを押すと、アプリやWebページを開いたり、ショートカットキーや定型文を送ったりできます。
@@ -25,7 +25,7 @@
 | OS | 場所 | 状態 |
 | --- | --- | --- |
 | Windows 10 / 11 | [`windows/`](windows) | 利用可能 |
-| macOS | `mac/` | 準備中 |
+| macOS | [`mac/`](mac) | 準備中 |
 
 以下は Windows 版の説明です。
 
@@ -170,13 +170,15 @@ GUIを使わず直接書くこともできます。保存すると自動で反�
 
 ```
 VirtualDeck/
-├─ assets/               アプリのアイコンとスクリーンショット（各OS共通）
+├─ README.md
+├─ LICENSE
 ├─ windows/              Windows 版
 │  ├─ VirtualDeck.cs     ボタン板本体・キー送信・自動起動
 │  ├─ Config.cs          設定データと deck.json の読み書き
 │  ├─ SettingsForm.cs    設定画面
 │  ├─ build.ps1          ビルドスクリプト
 │  ├─ startup.ps1        自動起動の登録／解除
+│  ├─ assets/            アプリのアイコンとスクリーンショット
 │  └─ icons/             ボタン用の画像を置く場所
 └─ mac/                  macOS 版（準備中）
 ```
