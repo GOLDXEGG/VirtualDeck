@@ -95,7 +95,12 @@ class SettingsForm : Form
         list.ItemHeight = 22;
         list.DrawMode = DrawMode.OwnerDrawFixed;
         list.DrawItem += DrawListItem;
-        list.SelectedIndexChanged += delegate { ShowSelected(); };
+        list.SelectedIndexChanged += delegate
+        {
+            // 同じボタンのままなら入力欄を書き換えない（日本語入力の変換を壊さないため）
+            if (list.SelectedItem != null && list.SelectedItem == shownItem) return;
+            ShowSelected();
+        };
         Controls.Add(list);
 
         AddButton("＋追加", 12, 466, 58, delegate { AddItem(); });
@@ -380,8 +385,11 @@ class SettingsForm : Form
     }
 
     // ---- 編集欄 ----
+    DeckItem shownItem;
+
     void ShowSelected()
     {
+        shownItem = list.SelectedItem as DeckItem;
         SetRecording(false);
         bool has = list.SelectedIndex >= 0;
         foreach (Control c in editors) c.Enabled = has;
@@ -436,7 +444,7 @@ class SettingsForm : Form
 
     void Changed()
     {
-        list.RefreshAt(list.SelectedIndex);
+        list.Invalidate(); // 一覧は描画時に名前を読むので再描画だけでよい（行を作り直すと入力中の変換が確定してしまう）
         UpdatePreview();
     }
 
