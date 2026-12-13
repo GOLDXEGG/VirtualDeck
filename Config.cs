@@ -65,12 +65,13 @@ class DeckConfig
     public int Columns = 4;
     public int Size = 76;
     public double Opacity = 1.0;
+    public bool Dropdown;   // 画面上端の中央にカーソルを当てると上から出てくるモード
     public List<DeckItem> Items = new List<DeckItem>();
 
     public DeckConfig Clone()
     {
         DeckConfig c = new DeckConfig();
-        c.Columns = Columns; c.Size = Size; c.Opacity = Opacity;
+        c.Columns = Columns; c.Size = Size; c.Opacity = Opacity; c.Dropdown = Dropdown;
         foreach (DeckItem it in Items) c.Items.Add(it.Clone());
         return c;
     }
@@ -92,6 +93,8 @@ static class ConfigIO
         cfg.Columns = Math.Max(1, (int)GetNum(root, "columns", 4));
         cfg.Size = Math.Max(32, (int)GetNum(root, "size", 76));
         cfg.Opacity = Math.Max(0.2, Math.Min(1.0, GetNum(root, "opacity", 1.0)));
+        object dd;
+        cfg.Dropdown = root.TryGetValue("dropdown", out dd) && dd is bool && (bool)dd;
 
         object b;
         if (root.TryGetValue("buttons", out b) && b != null)
@@ -144,7 +147,8 @@ static class ConfigIO
         "label と text の改行は \\n、color は #RRGGBB（空なら標準色）、target には %USERPROFILE% などの環境変数も使えます",
         "icon: 画像のパス（png/jpg/gif/ico/exe、アニメGIFも動きます。相対パスは VirtualDeck.exe のフォルダ基準）、iconStyle: \"full\"=全面＋文字 / \"image\"=画像がボタンになる（文字は画像に重ねる）",
         "textColor: 文字色 #RRGGBB、textPos: 画像ボタンでの文字位置 \"top\" / \"center\" / 省略=下 / \"none\"=文字なし",
-        "disabled: true にするとボタン板に表示しない（設定は残るので false にすれば戻る）"
+        "disabled: true にするとボタン板に表示しない（設定は残るので false にすれば戻る）",
+        "dropdown: true にすると、普段は隠れていて、画面上端の中央にカーソルを当てると上から降りてくる"
     };
 
     public static void Save(string path, DeckConfig cfg)
@@ -157,6 +161,7 @@ static class ConfigIO
         sb.Append("  \"columns\": ").Append(cfg.Columns).Append(",\n");
         sb.Append("  \"size\": ").Append(cfg.Size).Append(",\n");
         sb.Append("  \"opacity\": ").Append(cfg.Opacity.ToString("0.0#", CultureInfo.InvariantCulture)).Append(",\n");
+        sb.Append("  \"dropdown\": ").Append(cfg.Dropdown ? "true" : "false").Append(",\n");
         sb.Append("  \"buttons\": [\n");
         for (int i = 0; i < cfg.Items.Count; i++)
         {

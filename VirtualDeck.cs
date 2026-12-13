@@ -327,6 +327,17 @@ class DeckForm : Form
     SettingsForm settings;
     bool collapsed = false;
 
+    // ---- ドロップダウンモード（画面上端の中央から降りてくる） ----
+    enum DropState { Off, Hidden, Showing, Shown, Hiding }
+    DropState drop = DropState.Off;
+    System.Windows.Forms.Timer pollTimer, animTimer;
+    Stopwatch animClock = new Stopwatch();
+    int animFrom, animTo;
+    Rectangle dropScreen;
+    int dwellMs, outsideMs;
+    bool menuOpen;
+    const int PollMs = 40, AnimMs = 170;
+
     Panel header;
     Panel body;
     Label title;
@@ -382,6 +393,116 @@ class DeckForm : Form
         LoadConfig();
         RestorePosition();
         WatchConfig();
+        ApplyDropMode();
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (drop != DropState.Off) Hide();
+    }
+
+    bool InDropMode { get { return drop != DropState.Off; } }
+
+    // 設定に合わせてドロップダウンモードを切り替える
+    void ApplyDropMode()
+    {
+        if (pollTimer == null)
+        {
+            pollTimer = new System.Windows.Forms.Timer();
+            pollTimer.Interval = PollMs;
+            pollTimer.Tick += delegate { DropPoll(); };
+            animTimer = new System.Windows.Forms.Timer();
+            animTimer.Interval = 10;
+            animTimer.Tick += delegate { DropAnimate(); };
+        }
+        if (cfg.Dropdown && drop == DropState.Off)
+        {
+            SavePosition();
+            collapsed = false;
+            body.Visible = true;
+            ClientSize = new Size(body.Width + 2, HeaderH + 2 + body.Height);
+            drop = DropState.Hidden;
+            Location = new Point(Location.X, -10000);
+            if (IsHandleCreated) Hide();
+            pollTimer.Start();
+        }
+        else if (!cfg.Dropdown && drop != DropState.Off)
+        {
+            pollTimer.Stop();
+            animTimer.Stop();
+            drop = DropState.Off;
+            Opacity = cfg.Opacity;
+            RestorePosition();
+            Show();
+        }
+        else if (drop == DropState.Shown)
+        {
+            Location = new Point(DropX(), dropScreen.Top); // ボタン数が変わったら中央に置き直す
+        }
+    }
+
+    int DropX() { return dropScreen.Left + (dropScreen.Width - Width) / 2; }
+
+    void DropPoll()
+    {
+        Point c = Cursor.Position;
+        if (drop == DropState.Hidden)
+        {
+            Rectangle s = Screen.FromPoint(c).Bounds;
+            int half = Math.Max(Width / 2, 160);
+            bool hot = c.Y <= s.Top + 1 && Math.Abs(c.X - (s.Left + s.Width / 2)) <= half;
+            if (!hot) { dwellMs = 0; return; }
+            dwellMs += PollMs;
+            if (dwellMs >= 120) SlideIn(s, 0); // 少しだけ留まったら出す（通りすがりで出ないように）
+        }
+        else if (drop == DropState.Shown)
+        {
+            Rectangle r = Bounds;
+            r.Inflate(28, 28);
+            if (menuOpen || r.Contains(c)) { if (outsideMs > 0) outsideMs = 0; return; }
+            outsideMs += PollMs;
+            if (outsideMs >= 350) SlideOut();
+        }
+    }
+
+    // grace: 出した直後にカーソルが外にあっても引っ込めない時間（トレイから出したとき用）
+    void SlideIn(Rectangle screen, int grace)
+    {
+        dwellMs = 0;
+        outsideMs = -grace;
+        dropScreen = screen;
+        animFrom = screen.Top - Height;
+        animTo = screen.Top;
+        Location = new Point(DropX(), animFrom);
+        Opacity = 0;
+        Show();
+        drop = DropState.Showing;
+        animClock.Restart();
+        animTimer.Start();
+    }
+
+    void SlideOut()
+    {
+        animFrom = Top;
+        animTo = dropScreen.Top - Height;
+        drop = DropState.Hiding;
+        animClock.Restart();
+        animTimer.Start();
+    }
+
+    void DropAnimate()
+    {
+        double t = Math.Min(1.0, animClock.ElapsedMilliseconds / (double)AnimMs);
+        double ease = 1 - Math.Pow(1 - t, 3); // ease-out
+        bool showing = drop == DropState.Showing;
+        Top = (int)Math.Round(animFrom + (animTo - animFrom) * ease);
+        // 1.0 ちょうどにすると半透明処理が切り替わってちらつくので、わずかに下げる
+        Opacity = Math.Min(cfg.Opacity, 0.995) * (showing ? ease : 1 - ease);
+        if (t < 1.0) return;
+        animTimer.Stop();
+        if (showing) drop = DropState.Shown;
+        else { drop = DropState.Hidden; Hide(); }
     }
 
     void BuildHeader()
@@ -446,9 +567,20 @@ class DeckForm : Form
         };
         menu.Opening += delegate { auto.Checked = Startup.IsEnabled(); };
         menu.Items.Add(auto);
+        ToolStripMenuItem dropItem = new ToolStripMenuItem("画面の上から出す（ドロップダウン）");
+        dropItem.Click += delegate
+        {
+            cfg.Dropdown = !cfg.Dropdown;
+            try { ConfigIO.Save(configPath, cfg); } catch (Exception ex) { MessageBox.Show(ex.Message, "VirtualDeck"); }
+            ApplyDropMode();
+        };
+        menu.Opening += delegate { dropItem.Checked = cfg.Dropdown; };
+        menu.Items.Add(dropItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("終了", null, delegate { Close(); });
         ContextMenuStrip = menu;
+        menu.Opened += delegate { menuOpen = true; };
+        menu.Closed += delegate { menuOpen = false; };
 
         Icon appIcon = AppIcon();
         if (appIcon != null) Icon = appIcon;
@@ -457,7 +589,12 @@ class DeckForm : Form
         tray.Text = "VirtualDeck";
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
-        tray.DoubleClick += delegate { Visible = !Visible; };
+        tray.DoubleClick += delegate
+        {
+            if (!InDropMode) { Visible = !Visible; return; }
+            if (drop == DropState.Hidden) SlideIn(Screen.FromPoint(Cursor.Position).Bounds, 2500);
+            else if (drop == DropState.Shown) SlideOut();
+        };
     }
 
     // exe に埋め込んだアイコン（build.ps1 の /win32icon）
@@ -527,6 +664,7 @@ class DeckForm : Form
         }
         // 無効にしたボタンは表示しない
         BuildButtons(cfg.Items.FindAll(delegate (DeckItem x) { return !x.Disabled; }));
+        if (pollTimer != null) ApplyDropMode();
     }
 
     void BuildButtons(List<DeckItem> items)
@@ -558,12 +696,18 @@ class DeckForm : Form
         int w = Gap + cols * (size + Gap);
         int h = Gap + rows * (size + Gap);
         body.SetBounds(1, 1 + HeaderH, w, h);
-        Opacity = cfg.Opacity;
+        if (!InDropMode) Opacity = cfg.Opacity;
         ApplySize();
     }
 
     void ApplySize()
     {
+        if (InDropMode)
+        {
+            body.Visible = true;
+            ClientSize = new Size(body.Width + 2, HeaderH + 2 + body.Height);
+            return;
+        }
         body.Visible = !collapsed;
         Rectangle old = Bounds;
         Rectangle wa = Screen.FromRectangle(old).WorkingArea;
@@ -584,6 +728,7 @@ class DeckForm : Form
 
     void ToggleCollapse()
     {
+        if (InDropMode) return;
         collapsed = !collapsed;
         ApplySize();
     }
@@ -673,7 +818,7 @@ class DeckForm : Form
     // ---- ドラッグ移動・位置の保存 ----
     void OnDragDown(object s, MouseEventArgs e)
     {
-        if (e.Button != MouseButtons.Left) return;
+        if (e.Button != MouseButtons.Left || InDropMode) return;
         dragging = true;
         dragStart = Cursor.Position;
     }
@@ -696,6 +841,7 @@ class DeckForm : Form
 
     void SavePosition()
     {
+        if (InDropMode) return; // 通常モードの位置を残しておく
         try { File.WriteAllText(posPath, Location.X + "," + Location.Y + "," + (collapsed ? 1 : 0)); } catch { }
     }
 

@@ -63,6 +63,7 @@ class SettingsForm : Form
     ComboBox cmbIconStyle;
     Label lblHint;
     NumericUpDown numCols, numSize, numOpacity;
+    CheckBox chkDrop;
     List<Control> editors = new List<Control>();
 
     [DllImport("user32.dll")] static extern short GetKeyState(int vk);
@@ -249,6 +250,13 @@ class SettingsForm : Form
         AddLabel("不透明度 %", lx, 466, 80);
         numOpacity = AddNum(fx + 14, 463, 20, 100, (int)Math.Round(cfg.Opacity * 100));
         numOpacity.Increment = 5;
+        chkDrop = new CheckBox();
+        chkDrop.Text = "画面の上から出す（ドロップダウン）";
+        chkDrop.ForeColor = Fg;
+        chkDrop.SetBounds(420, 464, 240, 26);
+        chkDrop.Checked = cfg.Dropdown;
+        tip.SetToolTip(chkDrop, "普段は隠しておき、画面上端の中央にカーソルを当てると上から降りてきます");
+        Controls.Add(chkDrop);
 
         // ---- 下部ボタン ----
         Label sep2 = new Label();
@@ -649,6 +657,7 @@ class SettingsForm : Form
         cfg.Columns = (int)numCols.Value;
         cfg.Size = (int)numSize.Value;
         cfg.Opacity = (double)numOpacity.Value / 100.0;
+        cfg.Dropdown = chkDrop.Checked;
         try
         {
             ConfigIO.Save(configPath, cfg);
@@ -677,6 +686,7 @@ class SettingsForm : Form
         numCols.Value = Math.Max(numCols.Minimum, Math.Min(numCols.Maximum, cfg.Columns));
         numSize.Value = Math.Max(numSize.Minimum, Math.Min(numSize.Maximum, cfg.Size));
         numOpacity.Value = Math.Max(numOpacity.Minimum, Math.Min(numOpacity.Maximum, (int)Math.Round(cfg.Opacity * 100)));
+        chkDrop.Checked = cfg.Dropdown;
         if (list.Items.Count > 0) list.SelectedIndex = 0; else ShowSelected();
     }
 
