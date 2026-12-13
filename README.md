@@ -7,7 +7,7 @@
 <p align="center">
   画面に浮かぶ、Stream Deck 風のボタン板<br>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4.svg" alt="Windows 10 | 11">
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20%7C%20macOS%2013%2B-0078d4.svg" alt="Windows 10 | 11 | macOS 13+">
   <img src="https://img.shields.io/badge/.NET%20Framework-4.x-512bd4.svg" alt=".NET Framework 4.x">
 </p>
 
@@ -25,9 +25,9 @@
 | OS | 場所 | 状態 |
 | --- | --- | --- |
 | Windows 10 / 11 | [`windows/`](windows) | 利用可能 |
-| macOS | [`mac/`](mac) | 準備中 |
+| macOS 13 以降 | [`mac/`](mac) | 利用可能（説明は [mac/README.md](mac/README.md)） |
 
-以下は Windows 版の説明です。
+以下は Windows 版の説明です。`deck.json` の書式は Mac 版も共通です。
 
 ## 特長
 
@@ -180,7 +180,7 @@ VirtualDeck/
 │  ├─ startup.ps1        自動起動の登録／解除
 │  ├─ assets/            アプリのアイコンとスクリーンショット
 │  └─ icons/             ボタン用の画像を置く場所
-└─ mac/                  macOS 版（準備中）
+└─ mac/                  macOS 版（Swift。詳しくは mac/README.md）
 ```
 
 次のファイルは実行時に作られる個人用のデータなので、Git には含めません（`.gitignore` 済み）。
