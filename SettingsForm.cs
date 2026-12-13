@@ -87,7 +87,7 @@ class SettingsForm : Form
         if (appIcon != null) Icon = appIcon;
 
         // ---- 左: ボタン一覧 ----
-        AddLabel("ボタン一覧", 12, 10, 200);
+        AddLabel("ボタン一覧（チェックを外すと非表示）", 12, 10, 236);
         list = new ItemList();
         list.SetBounds(12, 32, 236, 426);
         list.IntegralHeight = false;
@@ -97,6 +97,16 @@ class SettingsForm : Form
         list.ItemHeight = 22;
         list.DrawMode = DrawMode.OwnerDrawFixed;
         list.DrawItem += DrawListItem;
+        // 左端のチェックをクリック、またはスペースキーで表示/非表示を切り替え
+        list.MouseDown += delegate (object s, MouseEventArgs e)
+        {
+            int idx = list.IndexFromPoint(e.Location);
+            if (e.Button == MouseButtons.Left && idx >= 0 && e.X < 24) ToggleEnabled(idx);
+        };
+        list.KeyDown += delegate (object s, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Space && list.SelectedIndex >= 0) { ToggleEnabled(list.SelectedIndex); e.Handled = true; }
+        };
         list.SelectedIndexChanged += delegate
         {
             // 同じボタンのままなら入力欄を書き換えない（日本語入力の変換を壊さないため）
@@ -273,11 +283,31 @@ class SettingsForm : Form
         using (SolidBrush bg = new SolidBrush(sel ? Accent : Field))
             e.Graphics.FillRectangle(bg, e.Bounds);
         DeckItem it = (DeckItem)list.Items[e.Index];
-        Rectangle chip = new Rectangle(e.Bounds.X + 6, e.Bounds.Y + 6, 10, 10);
-        using (SolidBrush cb = new SolidBrush(it.Back)) e.Graphics.FillRectangle(cb, chip);
-        Rectangle tr = new Rectangle(e.Bounds.X + 22, e.Bounds.Y, e.Bounds.Width - 22, e.Bounds.Height);
-        TextRenderer.DrawText(e.Graphics, it.ToString(), list.Font, tr, Fg,
+        Graphics g = e.Graphics;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+
+        // チェックボックス（オン = ボタン板に表示）
+        Rectangle box = new Rectangle(e.Bounds.X + 5, e.Bounds.Y + 4, 14, 14);
+        bool on = !it.Disabled;
+        using (SolidBrush bb = new SolidBrush(on ? Color.FromArgb(70, 140, 230) : Field)) g.FillRectangle(bb, box);
+        using (Pen bp = new Pen(on ? Color.FromArgb(70, 140, 230) : Dim)) g.DrawRectangle(bp, box);
+        if (on)
+            using (Pen cp = new Pen(Color.White, 2f))
+                g.DrawLines(cp, new Point[] { new Point(box.X + 3, box.Y + 7), new Point(box.X + 6, box.Y + 10), new Point(box.X + 11, box.Y + 4) });
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+
+        Rectangle chip = new Rectangle(e.Bounds.X + 26, e.Bounds.Y + 6, 10, 10);
+        using (SolidBrush cb = new SolidBrush(on ? it.Back : ControlPaint.Dark(it.Back, 0.3f))) g.FillRectangle(cb, chip);
+        Rectangle tr = new Rectangle(e.Bounds.X + 42, e.Bounds.Y, e.Bounds.Width - 42, e.Bounds.Height);
+        TextRenderer.DrawText(g, it.ToString() + (on ? "" : "  （非表示）"), list.Font, tr, on ? Fg : Color.FromArgb(110, 115, 128),
             TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+    }
+
+    void ToggleEnabled(int idx)
+    {
+        DeckItem it = cfg.Items[idx];
+        it.Disabled = !it.Disabled;
+        list.Invalidate();
     }
 
     // ---- 部品作成 ----

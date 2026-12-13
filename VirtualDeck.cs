@@ -525,7 +525,8 @@ class DeckForm : Form
             tray.ShowBalloonTip(5000, "deck.json の書式エラー", ex.Message + "\n（前の状態のまま表示しています）", ToolTipIcon.Warning);
             return;
         }
-        BuildButtons(cfg.Items);
+        // 無効にしたボタンは表示しない
+        BuildButtons(cfg.Items.FindAll(delegate (DeckItem x) { return !x.Disabled; }));
     }
 
     void BuildButtons(List<DeckItem> items)

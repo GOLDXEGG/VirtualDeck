@@ -19,7 +19,8 @@ class DeckItem
     public string Icon = "";        // 画像/GIF/ICO/EXE のパス（相対パスは exe のフォルダ基準）
     public string TextColor = "";   // 文字色 #RRGGBB（空なら白）
     public string TextPos = "";     // 画像ボタンでの文字位置: "" = 下, "center", "top", "none"(文字を出さない)
-    public string IconStyle = "";   // "" = 小さく表示, "full" = 全面＋文字, "image" = 画像だけ
+    public string IconStyle = "";
+    public bool Disabled;           // true ならボタン板に表示しない（設定は残す）   // "" = 小さく表示, "full" = 全面＋文字, "image" = 画像だけ
 
     public Color Back
     {
@@ -48,7 +49,7 @@ class DeckItem
     public DeckItem Clone()
     {
         DeckItem c = new DeckItem();
-        c.Label = Label; c.Type = Type; c.Target = Target; c.Args = Args; c.ColorHex = ColorHex; c.Icon = Icon; c.IconStyle = IconStyle; c.TextColor = TextColor; c.TextPos = TextPos;
+        c.Label = Label; c.Type = Type; c.Target = Target; c.Args = Args; c.ColorHex = ColorHex; c.Icon = Icon; c.IconStyle = IconStyle; c.TextColor = TextColor; c.TextPos = TextPos; c.Disabled = Disabled;
         return c;
     }
 
@@ -112,6 +113,8 @@ static class ConfigIO
                 it.IconStyle = GetStr(d, "iconStyle").ToLowerInvariant();
                 it.TextColor = GetStr(d, "textColor");
                 it.TextPos = GetStr(d, "textPos").ToLowerInvariant();
+                object dis;
+                it.Disabled = d.TryGetValue("disabled", out dis) && dis is bool && (bool)dis;
                 cfg.Items.Add(it);
             }
         }
@@ -140,7 +143,8 @@ static class ConfigIO
         "keys の例: ctrl+c / win+shift+s / ctrl+c ctrl+v（空白区切りで連続）/ mute volup voldown play next prev",
         "label と text の改行は \\n、color は #RRGGBB（空なら標準色）、target には %USERPROFILE% などの環境変数も使えます",
         "icon: 画像のパス（png/jpg/gif/ico/exe、アニメGIFも動きます。相対パスは VirtualDeck.exe のフォルダ基準）、iconStyle: \"full\"=全面＋文字 / \"image\"=画像がボタンになる（文字は画像に重ねる）",
-        "textColor: 文字色 #RRGGBB、textPos: 画像ボタンでの文字位置 \"top\" / \"center\" / 省略=下 / \"none\"=文字なし"
+        "textColor: 文字色 #RRGGBB、textPos: 画像ボタンでの文字位置 \"top\" / \"center\" / 省略=下 / \"none\"=文字なし",
+        "disabled: true にするとボタン板に表示しない（設定は残るので false にすれば戻る）"
     };
 
     public static void Save(string path, DeckConfig cfg)
@@ -166,6 +170,7 @@ static class ConfigIO
             if (it.IconStyle.Length > 0) sb.Append(", \"iconStyle\": ").Append(Q(it.IconStyle));
             if (it.TextColor.Length > 0) sb.Append(", \"textColor\": ").Append(Q(it.TextColor));
             if (it.TextPos.Length > 0) sb.Append(", \"textPos\": ").Append(Q(it.TextPos));
+            if (it.Disabled) sb.Append(", \"disabled\": true");
             sb.Append(" }").Append(i < cfg.Items.Count - 1 ? ",\n" : "\n");
         }
         sb.Append("  ]\n}\n");
