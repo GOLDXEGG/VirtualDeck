@@ -246,6 +246,7 @@ class SettingsForm : Form
         sep2.BackColor = Color.FromArgb(60, 64, 74);
         Controls.Add(sep2);
         AddButton("JSONを直接編集", 12, 518, 140, delegate { OpenJson(); });
+        AddButton("初期設定に戻す", 158, 518, 130, delegate { ResetToDefault(); });
         AddButton("適用", 374, 518, 70, delegate { Save(); });
         AddButton("キャンセル", 450, 518, 84, delegate { Close(); });
         Button ok = AddButton("保存して閉じる", 540, 518, 116, delegate { if (Save()) Close(); });
@@ -629,6 +630,24 @@ class SettingsForm : Form
             MessageBox.Show(this, "保存できませんでした:\n" + ex.Message, "VirtualDeck", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
+    }
+
+    void ResetToDefault()
+    {
+        if (MessageBox.Show(this,
+            "ボタンと全体の設定を初期状態に戻します。\n\n" +
+            "「適用」か「保存して閉じる」を押すまでは反映されません。\n" +
+            "保存すると、それまでの設定は deck.json.bak に残ります。",
+            "初期設定に戻す", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+
+        cfg = ConfigIO.Default();
+        shownItem = null;
+        list.Items.Clear();
+        foreach (DeckItem it in cfg.Items) list.Items.Add(it);
+        numCols.Value = Math.Max(numCols.Minimum, Math.Min(numCols.Maximum, cfg.Columns));
+        numSize.Value = Math.Max(numSize.Minimum, Math.Min(numSize.Maximum, cfg.Size));
+        numOpacity.Value = Math.Max(numOpacity.Minimum, Math.Min(numOpacity.Maximum, (int)Math.Round(cfg.Opacity * 100)));
+        if (list.Items.Count > 0) list.SelectedIndex = 0; else ShowSelected();
     }
 
     void OpenJson()

@@ -172,7 +172,8 @@ static class ConfigIO
 
         string tmp = path + ".tmp";
         File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
-        if (File.Exists(path)) File.Replace(tmp, path, null);
+        // 1つ前の設定を deck.json.bak に残す（リセットや編集ミスから戻せるように）
+        if (File.Exists(path)) File.Replace(tmp, path, path + ".bak");
         else File.Move(tmp, path);
     }
 
