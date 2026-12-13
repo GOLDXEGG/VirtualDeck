@@ -1,5 +1,11 @@
 # VirtualDeck for macOS
 
+<p align="center">
+  <img src="assets/screenshot.png" alt="ボタン板" height="260">
+  &nbsp;
+  <img src="assets/settings.png" alt="設定画面" height="260">
+</p>
+
 画面に浮かぶ、Stream Deck 風のボタン板の Mac 版です。Swift + AppKit のネイティブアプリで、設定ファイル `deck.json` の書式は Windows 版と共通です（項目の一覧はリポジトリ直下の [README](../README.md) を参照）。
 
 ## 対応OS
@@ -63,6 +69,7 @@ mac/
 │  ├─ Config.swift    設定データと deck.json の読み書き
 │  ├─ Keys.swift      キー操作・文字入力の送信
 │  └─ Gather.swift    ウィンドウを1つのモニターに集める
-├─ Info.plist
-└─ build.sh           ビルドスクリプト
+├─ Info.plist         アプリの情報
+├─ build.sh           ビルドスクリプト
+└─ assets/            スクリーンショット
 ```
