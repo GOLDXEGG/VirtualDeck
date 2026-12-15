@@ -20,3 +20,6 @@ error.log
 .vscode/
 Thumbs.db
 desktop.ini
+
+# Mac 版のビルド成果物（mac/build.sh で作る）
+mac/build/

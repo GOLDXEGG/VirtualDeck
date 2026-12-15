@@ -1,4 +1,4 @@
-﻿// VirtualDeck - 画面に浮かぶ Stream Deck 風ボタン板
+﻿// VirtualDeck - 画面に浮かぶ、ワンクリックで操作できるボタン板
 // ビルド: build.ps1 を実行（.NET Framework 付属の csc.exe を使うので追加インストール不要）
 using System;
 using System.Collections.Generic;
