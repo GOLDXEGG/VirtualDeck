@@ -64,6 +64,10 @@ class SettingsForm : Form
     Label lblHint;
     NumericUpDown numCols, numSize, numOpacity;
     CheckBox chkDrop;
+    ComboBox cmbDropPos, cmbDropTrigger;
+    NumericUpDown numDropDelay, numHideDelay;
+    static readonly string[] DropPositions = { "center", "left", "right" };
+    static readonly string[] DropTriggers = { "dwell", "shake" };
     List<Control> editors = new List<Control>();
 
     [DllImport("user32.dll")] static extern short GetKeyState(int vk);
@@ -79,7 +83,7 @@ class SettingsForm : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(668, 560);
+        ClientSize = new Size(668, 628);
         BackColor = Bg;
         ForeColor = Fg;
         Font = new Font("Yu Gothic UI", 9.5f);
@@ -90,7 +94,7 @@ class SettingsForm : Form
         // ---- 左: ボタン一覧 ----
         AddLabel("ボタン一覧（チェックを外すと非表示）", 12, 10, 236);
         list = new ItemList();
-        list.SetBounds(12, 32, 236, 426);
+        list.SetBounds(12, 32, 236, 494);
         list.IntegralHeight = false;
         list.BorderStyle = BorderStyle.FixedSingle;
         list.BackColor = Field;
@@ -116,11 +120,11 @@ class SettingsForm : Form
         };
         Controls.Add(list);
 
-        AddButton("＋追加", 12, 466, 58, delegate { AddItem(); });
-        AddButton("複製", 74, 466, 50, delegate { DuplicateItem(); });
-        AddButton("削除", 128, 466, 50, delegate { DeleteItem(); });
-        AddButton("▲", 186, 466, 30, delegate { MoveItem(-1); });
-        AddButton("▼", 218, 466, 30, delegate { MoveItem(1); });
+        AddButton("＋追加", 12, 534, 58, delegate { AddItem(); });
+        AddButton("複製", 74, 534, 50, delegate { DuplicateItem(); });
+        AddButton("削除", 128, 534, 50, delegate { DeleteItem(); });
+        AddButton("▲", 186, 534, 30, delegate { MoveItem(-1); });
+        AddButton("▼", 218, 534, 30, delegate { MoveItem(1); });
 
         // ---- 右: 選択中ボタンの編集 ----
         int lx = 268, fx = 334;
@@ -255,19 +259,39 @@ class SettingsForm : Form
         chkDrop.ForeColor = Fg;
         chkDrop.SetBounds(420, 464, 240, 26);
         chkDrop.Checked = cfg.Dropdown;
-        tip.SetToolTip(chkDrop, "普段は隠しておき、画面上端の中央にカーソルを当てると上から降りてきます");
+        tip.SetToolTip(chkDrop, "普段は隠しておき、画面上端にカーソルを当てると上から降りてきます");
         Controls.Add(chkDrop);
+
+        // ドロップダウンの細かい設定
+        AddLabel("出る位置", lx, 503, 64);
+        cmbDropPos = AddCombo(fx, 500, 110, new object[] { "上の中央", "上の左端", "上の右端" });
+        cmbDropPos.SelectedIndex = Math.Max(0, Array.IndexOf(DropPositions, cfg.DropPosition));
+        AddLabel("出し方", 460, 503, 50);
+        cmbDropTrigger = AddCombo(514, 500, 142, new object[] { "上端に留まる", "上端で左右にゆする" });
+        cmbDropTrigger.SelectedIndex = Math.Max(0, Array.IndexOf(DropTriggers, cfg.DropTrigger));
+        tip.SetToolTip(cmbDropTrigger, "「ゆする」は、上端でカーソルを左右に素早く3回ほど往復させると出ます。うっかり出るのを防げます");
+        AddLabel("出るまで ms", lx, 537, 80);
+        numDropDelay = AddNum(fx + 14, 534, 0, 3000, cfg.DropDelay);
+        numDropDelay.Increment = 50;
+        tip.SetToolTip(numDropDelay, "「上端に留まる」のとき、何ミリ秒留まったら出すか（1000 = 1秒）");
+        AddLabel("引っ込むまで ms", 460, 537, 100);
+        numHideDelay = AddNum(570, 534, 100, 5000, cfg.HideDelay);
+        numHideDelay.Increment = 50;
+        tip.SetToolTip(numHideDelay, "カーソルがボタン板から離れて何ミリ秒で引っ込むか");
+        chkDrop.CheckedChanged += delegate { UpdateDropUI(); };
+        cmbDropTrigger.SelectedIndexChanged += delegate { UpdateDropUI(); };
+        UpdateDropUI();
 
         // ---- 下部ボタン ----
         Label sep2 = new Label();
-        sep2.SetBounds(0, 506, 668, 1);
+        sep2.SetBounds(0, 574, 668, 1);
         sep2.BackColor = Color.FromArgb(60, 64, 74);
         Controls.Add(sep2);
-        AddButton("JSONを直接編集", 12, 518, 140, delegate { OpenJson(); });
-        AddButton("初期設定に戻す", 158, 518, 130, delegate { ResetToDefault(); });
-        AddButton("適用", 374, 518, 70, delegate { Save(); });
-        AddButton("キャンセル", 450, 518, 84, delegate { Close(); });
-        Button ok = AddButton("保存して閉じる", 540, 518, 116, delegate { if (Save()) Close(); });
+        AddButton("JSONを直接編集", 12, 586, 140, delegate { OpenJson(); });
+        AddButton("初期設定に戻す", 158, 586, 130, delegate { ResetToDefault(); });
+        AddButton("適用", 374, 586, 70, delegate { Save(); });
+        AddButton("キャンセル", 450, 586, 84, delegate { Close(); });
+        Button ok = AddButton("保存して閉じる", 540, 586, 116, delegate { if (Save()) Close(); });
         ok.BackColor = Accent;
 
         foreach (Control c in Controls) c.Tag = c.Top; // 対象欄が広がるときの基準位置
@@ -316,6 +340,28 @@ class SettingsForm : Form
         DeckItem it = cfg.Items[idx];
         it.Disabled = !it.Disabled;
         list.Invalidate();
+    }
+
+    void UpdateDropUI()
+    {
+        bool on = chkDrop.Checked;
+        cmbDropPos.Enabled = on;
+        cmbDropTrigger.Enabled = on;
+        numHideDelay.Enabled = on;
+        numDropDelay.Enabled = on && cmbDropTrigger.SelectedIndex == 0; // ゆするときは時間を使わない
+    }
+
+    ComboBox AddCombo(int x, int y, int w, object[] items)
+    {
+        ComboBox c = new ComboBox();
+        c.DropDownStyle = ComboBoxStyle.DropDownList;
+        c.FlatStyle = FlatStyle.Flat;
+        c.BackColor = Field;
+        c.ForeColor = Fg;
+        c.Items.AddRange(items);
+        c.SetBounds(x, y, w, 26);
+        Controls.Add(c);
+        return c;
     }
 
     // ---- 部品作成 ----
@@ -658,6 +704,10 @@ class SettingsForm : Form
         cfg.Size = (int)numSize.Value;
         cfg.Opacity = (double)numOpacity.Value / 100.0;
         cfg.Dropdown = chkDrop.Checked;
+        cfg.DropPosition = DropPositions[Math.Max(0, cmbDropPos.SelectedIndex)];
+        cfg.DropTrigger = DropTriggers[Math.Max(0, cmbDropTrigger.SelectedIndex)];
+        cfg.DropDelay = (int)numDropDelay.Value;
+        cfg.HideDelay = (int)numHideDelay.Value;
         try
         {
             ConfigIO.Save(configPath, cfg);
@@ -687,6 +737,10 @@ class SettingsForm : Form
         numSize.Value = Math.Max(numSize.Minimum, Math.Min(numSize.Maximum, cfg.Size));
         numOpacity.Value = Math.Max(numOpacity.Minimum, Math.Min(numOpacity.Maximum, (int)Math.Round(cfg.Opacity * 100)));
         chkDrop.Checked = cfg.Dropdown;
+        cmbDropPos.SelectedIndex = Math.Max(0, Array.IndexOf(DropPositions, cfg.DropPosition));
+        cmbDropTrigger.SelectedIndex = Math.Max(0, Array.IndexOf(DropTriggers, cfg.DropTrigger));
+        numDropDelay.Value = cfg.DropDelay;
+        numHideDelay.Value = cfg.HideDelay;
         if (list.Items.Count > 0) list.SelectedIndex = 0; else ShowSelected();
     }
 

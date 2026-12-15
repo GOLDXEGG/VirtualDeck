@@ -65,13 +65,17 @@ class DeckConfig
     public int Columns = 4;
     public int Size = 76;
     public double Opacity = 1.0;
-    public bool Dropdown;   // 画面上端の中央にカーソルを当てると上から出てくるモード
+    public bool Dropdown;   // 画面上端にカーソルを当てると上から出てくるモード
+    public string DropPosition = "center"; // 上端のどこから出すか: "center" / "left" / "right"
+    public string DropTrigger = "dwell";   // "dwell" = 上端に留まる / "shake" = 上端でカーソルを左右にゆする
+    public int DropDelay = 120;            // dwell のとき、出るまでの時間（ミリ秒）
+    public int HideDelay = 350;            // カーソルが離れてから引っ込むまでの時間（ミリ秒）
     public List<DeckItem> Items = new List<DeckItem>();
 
     public DeckConfig Clone()
     {
         DeckConfig c = new DeckConfig();
-        c.Columns = Columns; c.Size = Size; c.Opacity = Opacity; c.Dropdown = Dropdown;
+        c.Columns = Columns; c.Size = Size; c.Opacity = Opacity; c.Dropdown = Dropdown; c.DropPosition = DropPosition; c.DropTrigger = DropTrigger; c.DropDelay = DropDelay; c.HideDelay = HideDelay;
         foreach (DeckItem it in Items) c.Items.Add(it.Clone());
         return c;
     }
@@ -95,6 +99,11 @@ static class ConfigIO
         cfg.Opacity = Math.Max(0.2, Math.Min(1.0, GetNum(root, "opacity", 1.0)));
         object dd;
         cfg.Dropdown = root.TryGetValue("dropdown", out dd) && dd is bool && (bool)dd;
+        string pos = GetStr(root, "dropPosition").ToLowerInvariant();
+        cfg.DropPosition = pos == "left" || pos == "right" ? pos : "center";
+        cfg.DropTrigger = GetStr(root, "dropTrigger").ToLowerInvariant() == "shake" ? "shake" : "dwell";
+        cfg.DropDelay = Math.Max(0, Math.Min(3000, (int)GetNum(root, "dropDelay", 120)));
+        cfg.HideDelay = Math.Max(100, Math.Min(5000, (int)GetNum(root, "hideDelay", 350)));
 
         object b;
         if (root.TryGetValue("buttons", out b) && b != null)
@@ -148,7 +157,9 @@ static class ConfigIO
         "icon: 画像のパス（png/jpg/gif/ico/exe、アニメGIFも動きます。相対パスは VirtualDeck.exe のフォルダ基準）、iconStyle: \"full\"=全面＋文字 / \"image\"=画像がボタンになる（文字は画像に重ねる）",
         "textColor: 文字色 #RRGGBB、textPos: 画像ボタンでの文字位置 \"top\" / \"center\" / 省略=下 / \"none\"=文字なし",
         "disabled: true にするとボタン板に表示しない（設定は残るので false にすれば戻る）",
-        "dropdown: true にすると、普段は隠れていて、画面上端の中央にカーソルを当てると上から降りてくる"
+        "dropdown: true にすると、普段は隠れていて、画面上端にカーソルを当てると上から降りてくる",
+        "dropPosition: center / left / right（上端のどこから出すか）、dropTrigger: dwell=留まる / shake=左右にゆする",
+        "dropDelay: dwell で出るまでのミリ秒、hideDelay: カーソルが離れてから引っ込むまでのミリ秒"
     };
 
     public static void Save(string path, DeckConfig cfg)
@@ -162,6 +173,10 @@ static class ConfigIO
         sb.Append("  \"size\": ").Append(cfg.Size).Append(",\n");
         sb.Append("  \"opacity\": ").Append(cfg.Opacity.ToString("0.0#", CultureInfo.InvariantCulture)).Append(",\n");
         sb.Append("  \"dropdown\": ").Append(cfg.Dropdown ? "true" : "false").Append(",\n");
+        sb.Append("  \"dropPosition\": ").Append(Q(cfg.DropPosition)).Append(",\n");
+        sb.Append("  \"dropTrigger\": ").Append(Q(cfg.DropTrigger)).Append(",\n");
+        sb.Append("  \"dropDelay\": ").Append(cfg.DropDelay).Append(",\n");
+        sb.Append("  \"hideDelay\": ").Append(cfg.HideDelay).Append(",\n");
         sb.Append("  \"buttons\": [\n");
         for (int i = 0; i < cfg.Items.Count; i++)
         {

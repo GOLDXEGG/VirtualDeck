@@ -9,6 +9,7 @@ deck.txt
 deck.txt.bak
 *.bak
 *.tmp
+error.log
 
 # 自分で入れたボタン用の画像
 **/icons/*

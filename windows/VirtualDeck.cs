@@ -336,7 +336,11 @@ class DeckForm : Form
     Rectangle dropScreen;
     int dwellMs, outsideMs;
     bool menuOpen;
-    const int PollMs = 40, AnimMs = 170;
+    const int PollMs = 20, AnimMs = 170;
+    // ゆすり検知: 上端で左右に向きを変えた時刻の記録
+    List<long> shakeTurns = new List<long>();
+    int shakeLastX = int.MinValue, shakeDir;
+    Stopwatch shakeClock = Stopwatch.StartNew();
 
     Panel header;
     Panel body;
@@ -442,7 +446,47 @@ class DeckForm : Form
         }
     }
 
-    int DropX() { return dropScreen.Left + (dropScreen.Width - Width) / 2; }
+    int DropX()
+    {
+        if (cfg.DropPosition == "left") return dropScreen.Left;
+        if (cfg.DropPosition == "right") return dropScreen.Right - Width;
+        return dropScreen.Left + (dropScreen.Width - Width) / 2;
+    }
+
+    // 上端のうち反応する範囲（左右どちらか寄せのときはその端から、中央なら真ん中）
+    bool InHotZone(Point c, Rectangle s)
+    {
+        // 留まる: 上端ぴったり / ゆする: 左右に動かすと少し下にずれやすいので上端から16pxまで
+        int band = cfg.DropTrigger == "shake" ? 16 : 2;
+        if (c.Y > s.Top + band) return false;
+        int span = Math.Max(Width, 320);
+        if (cfg.DropPosition == "left") return c.X < s.Left + span;
+        if (cfg.DropPosition == "right") return c.X >= s.Right - span;
+        return Math.Abs(c.X - (s.Left + s.Width / 2)) <= span / 2;
+    }
+
+    void ResetTrigger()
+    {
+        dwellMs = 0;
+        shakeTurns.Clear();
+        shakeLastX = int.MinValue;
+        shakeDir = 0;
+    }
+
+    // 上端で左右に3回以上、短い間に向きを変えたら「ゆすった」とみなす
+    bool DetectShake(int x)
+    {
+        long now = shakeClock.ElapsedMilliseconds;
+        if (shakeLastX == int.MinValue) { shakeLastX = x; return false; }
+        int dx = x - shakeLastX;
+        if (Math.Abs(dx) < 6) return false; // 細かい手ぶれは無視
+        int dir = Math.Sign(dx);
+        if (shakeDir != 0 && dir != shakeDir) shakeTurns.Add(now);
+        shakeDir = dir;
+        shakeLastX = x;
+        shakeTurns.RemoveAll(delegate (long t) { return now - t > 700; });
+        return shakeTurns.Count >= 3;
+    }
 
     void DropPoll()
     {
@@ -450,11 +494,14 @@ class DeckForm : Form
         if (drop == DropState.Hidden)
         {
             Rectangle s = Screen.FromPoint(c).Bounds;
-            int half = Math.Max(Width / 2, 160);
-            bool hot = c.Y <= s.Top + 1 && Math.Abs(c.X - (s.Left + s.Width / 2)) <= half;
-            if (!hot) { dwellMs = 0; return; }
+            if (!InHotZone(c, s)) { ResetTrigger(); return; }
+            if (cfg.DropTrigger == "shake")
+            {
+                if (DetectShake(c.X)) { ResetTrigger(); SlideIn(s, 0); }
+                return;
+            }
             dwellMs += PollMs;
-            if (dwellMs >= 120) SlideIn(s, 0); // 少しだけ留まったら出す（通りすがりで出ないように）
+            if (dwellMs >= cfg.DropDelay) { ResetTrigger(); SlideIn(s, 0); } // 少し留まったら出す（通りすがりで出ないように）
         }
         else if (drop == DropState.Shown)
         {
@@ -462,7 +509,7 @@ class DeckForm : Form
             r.Inflate(28, 28);
             if (menuOpen || r.Contains(c)) { if (outsideMs > 0) outsideMs = 0; return; }
             outsideMs += PollMs;
-            if (outsideMs >= 350) SlideOut();
+            if (outsideMs >= cfg.HideDelay) SlideOut();
         }
     }
 
@@ -1084,6 +1131,19 @@ static class Program
             if (!created) return;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            // 予期しないエラーは error.log に残して、アプリは続行する
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += delegate (object s, ThreadExceptionEventArgs e)
+            {
+                try
+                {
+                    File.AppendAllText(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "error.log"),
+                        DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\r\n" + e.Exception + "\r\n\r\n", Encoding.UTF8);
+                }
+                catch { }
+                MessageBox.Show("エラーが発生しました:\n" + e.Exception.Message + "\n\n詳細は error.log に記録しました。", "VirtualDeck",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            };
             DeckForm f = new DeckForm();
             if (Array.IndexOf(args, "--settings") >= 0) f.Shown += delegate { f.BeginInvoke((Action)f.OpenSettings); };
             Application.Run(f);
