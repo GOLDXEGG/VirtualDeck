@@ -41,12 +41,17 @@ final class DeckConfig {
     var columns = 4
     var size = 76
     var opacity = 1.0
-    var dropdown = false   // 画面上端の中央にカーソルを当てると上から出てくるモード
+    var dropdown = false          // 画面上端にカーソルを当てると上から出てくるモード
+    var dropPosition = "center"   // 上端のどこから出すか: "center" / "left" / "right"
+    var dropTrigger = "dwell"     // "dwell" = 上端に留まる / "shake" = 上端でカーソルを左右にゆする
+    var dropDelay = 120           // dwell のとき、出るまでの時間（ミリ秒）
+    var hideDelay = 350           // カーソルが離れてから引っ込むまでの時間（ミリ秒）
     var items: [DeckItem] = []
 
     func clone() -> DeckConfig {
         let c = DeckConfig()
         c.columns = columns; c.size = size; c.opacity = opacity; c.dropdown = dropdown
+        c.dropPosition = dropPosition; c.dropTrigger = dropTrigger; c.dropDelay = dropDelay; c.hideDelay = hideDelay
         c.items = items.map { $0.clone() }
         return c
     }
@@ -68,6 +73,11 @@ enum ConfigIO {
         cfg.size = max(32, Int(num(root["size"], 76)))
         cfg.opacity = max(0.2, min(1.0, num(root["opacity"], 1.0)))
         cfg.dropdown = bool(root["dropdown"])
+        let pos = str(root["dropPosition"]).lowercased()
+        cfg.dropPosition = pos == "left" || pos == "right" ? pos : "center"
+        cfg.dropTrigger = str(root["dropTrigger"]).lowercased() == "shake" ? "shake" : "dwell"
+        cfg.dropDelay = max(0, min(3000, Int(num(root["dropDelay"], 120))))
+        cfg.hideDelay = max(100, min(5000, Int(num(root["hideDelay"], 350))))
 
         if let b = root["buttons"], !(b is NSNull) {
             guard let arr = b as? [Any] else { throw DeckError("\"buttons\" は [ ] の配列にしてください") }
@@ -117,7 +127,9 @@ enum ConfigIO {
         "icon: 画像のパス（png/jpg/gif/icns/app、アニメGIFも動きます。相対パスはこのファイルのフォルダ基準）、iconStyle: \"full\"=全面＋文字 / \"image\"=画像がボタンになる（文字は画像に重ねる）",
         "textColor: 文字色 #RRGGBB、textPos: 画像ボタンでの文字位置 \"top\" / \"center\" / 省略=下 / \"none\"=文字なし",
         "disabled: true にするとボタン板に表示しない（設定は残るので false にすれば戻る）",
-        "dropdown: true にすると、普段は隠れていて、画面上端の中央にカーソルを当てると上から降りてくる",
+        "dropdown: true にすると、普段は隠れていて、画面上端にカーソルを当てると上から降りてくる",
+        "dropPosition: center / left / right（上端のどこから出すか）、dropTrigger: dwell=留まる / shake=左右にゆする",
+        "dropDelay: dwell で出るまでのミリ秒、hideDelay: カーソルが離れてから引っ込むまでのミリ秒",
     ]
 
     static func save(_ url: URL, _ cfg: DeckConfig) throws {
@@ -128,6 +140,10 @@ enum ConfigIO {
         s += "  \"size\": \(cfg.size),\n"
         s += "  \"opacity\": " + String(format: "%.2f", cfg.opacity).replacingOccurrences(of: #"(\.\d)0$"#, with: "$1", options: .regularExpression) + ",\n"
         s += "  \"dropdown\": " + (cfg.dropdown ? "true" : "false") + ",\n"
+        s += "  \"dropPosition\": " + q(cfg.dropPosition) + ",\n"
+        s += "  \"dropTrigger\": " + q(cfg.dropTrigger) + ",\n"
+        s += "  \"dropDelay\": \(cfg.dropDelay),\n"
+        s += "  \"hideDelay\": \(cfg.hideDelay),\n"
         s += "  \"buttons\": [\n"
         for (i, it) in cfg.items.enumerated() {
             s += "    { \"label\": " + q(it.label) + ", \"type\": " + q(it.type) + ", \"target\": " + q(it.target)

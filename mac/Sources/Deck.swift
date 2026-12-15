@@ -163,7 +163,7 @@ final class Toast {
 final class DeckController: NSObject, NSMenuDelegate {
     let headerH: CGFloat = 24
     let gap: CGFloat = 6
-    let pollMs = 40.0, animMs = 170.0
+    let pollMs = 20.0, animMs = 170.0
 
     let dir = DeckUtil.baseDir
     lazy var configURL = dir.appendingPathComponent("deck.json")
@@ -564,11 +564,56 @@ final class DeckController: NSObject, NSMenuDelegate {
             restorePosition()
             panel.orderFrontRegardless()
         } else if drop == .shown {
-            panel.setFrameOrigin(NSPoint(x: dropX(), y: dropScreen.maxY - panel.frame.height)) // ボタン数が変わったら中央に置き直す
+            panel.setFrameOrigin(NSPoint(x: dropX(), y: dropScreen.maxY - panel.frame.height)) // ボタン数や出る位置が変わったら置き直す
         }
     }
 
-    func dropX() -> CGFloat { dropScreen.midX - panel.frame.width / 2 }
+    func dropX() -> CGFloat {
+        switch cfg.dropPosition {
+        case "left": return dropScreen.minX
+        case "right": return dropScreen.maxX - panel.frame.width
+        default: return dropScreen.midX - panel.frame.width / 2
+        }
+    }
+
+    /// 上端のうち反応する範囲（左右どちらか寄せのときはその端から、中央なら真ん中）
+    func inHotZone(_ c: NSPoint, _ s: NSRect) -> Bool {
+        // 留まる: 上端ぴったり / ゆする: 左右に動かすと少し下にずれやすいので上端から16pxまで
+        let band: CGFloat = cfg.dropTrigger == "shake" ? 16 : 3
+        if c.y < s.maxY - band { return false }
+        let span = max(panel.frame.width, 320)
+        switch cfg.dropPosition {
+        case "left": return c.x < s.minX + span
+        case "right": return c.x >= s.maxX - span
+        default: return abs(c.x - s.midX) <= span / 2
+        }
+    }
+
+    // ゆすり検知: 上端で左右に向きを変えた時刻の記録
+    var shakeTurns: [TimeInterval] = []
+    var shakeLastX: CGFloat? = nil
+    var shakeDir: CGFloat = 0
+
+    func resetTrigger() {
+        dwellMs = 0
+        shakeTurns.removeAll()
+        shakeLastX = nil
+        shakeDir = 0
+    }
+
+    /// 上端で左右に3回以上、短い間に向きを変えたら「ゆすった」とみなす
+    func detectShake(_ x: CGFloat) -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard let last = shakeLastX else { shakeLastX = x; return false }
+        let dx = x - last
+        if abs(dx) < 6 { return false } // 細かい手ぶれは無視
+        let dir: CGFloat = dx > 0 ? 1 : -1
+        if shakeDir != 0 && dir != shakeDir { shakeTurns.append(now) }
+        shakeDir = dir
+        shakeLastX = x
+        shakeTurns.removeAll { now - $0 > 0.7 }
+        return shakeTurns.count >= 3
+    }
 
     func dropPoll() {
         let c = NSEvent.mouseLocation
@@ -577,13 +622,15 @@ final class DeckController: NSObject, NSMenuDelegate {
             guard let screen = NSScreen.screens.first(where: {
                 let s = $0.frame
                 return c.x >= s.minX && c.x < s.maxX && c.y >= s.minY && c.y <= s.maxY
-            }) else { dwellMs = 0; return }
-            let s = screen.frame
-            let half = max(panel.frame.width / 2, 160)
-            let hot = c.y >= s.maxY - 3 && abs(c.x - s.midX) <= half
-            if !hot { dwellMs = 0; return }
+            }) else { resetTrigger(); return }
+            if !inHotZone(c, screen.frame) { resetTrigger(); return }
+            if cfg.dropTrigger == "shake" {
+                if detectShake(c.x) { resetTrigger(); slideIn(screen, grace: 0) }
+                return
+            }
             dwellMs += pollMs
-            if dwellMs >= 120 { slideIn(screen, grace: 0) } // 少しだけ留まったら出す（通りすがりで出ないように）
+            // 少し留まったら出す（通りすがりで出ないように）
+            if dwellMs >= Double(cfg.dropDelay) { resetTrigger(); slideIn(screen, grace: 0) }
         } else if drop == .shown {
             let f = panel.frame
             let r = f.insetBy(dx: -28, dy: -28)
@@ -591,7 +638,7 @@ final class DeckController: NSObject, NSMenuDelegate {
             let above = NSRect(x: f.minX - 28, y: f.maxY, width: f.width + 56, height: max(0, screenTop + 4 - f.maxY))
             if menuOpen || r.contains(c) || above.contains(c) { if outsideMs > 0 { outsideMs = 0 }; return }
             outsideMs += pollMs
-            if outsideMs >= 350 { slideOut() }
+            if outsideMs >= Double(cfg.hideDelay) { slideOut() }
         }
     }
 

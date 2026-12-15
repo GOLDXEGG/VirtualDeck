@@ -47,6 +47,10 @@ final class NumBox {
         value_ = value
     }
     @objc func stepped() { field.integerValue = stepper.integerValue }
+    var isEnabled: Bool {
+        get { field.isEnabled }
+        set { field.isEnabled = newValue; stepper.isEnabled = newValue }
+    }
     var value_: Int {
         get { Swift.max(min, Swift.min(max, field.integerValue == 0 && field.stringValue.isEmpty ? min : field.integerValue)) }
         set { let v = Swift.max(min, Swift.min(max, newValue)); field.integerValue = v; stepper.integerValue = v }
@@ -133,6 +137,11 @@ final class SettingsController: NSObject, NSWindowDelegate, NSTableViewDataSourc
     var btnBrowse: NSButton!, btnRecord: NSButton!
     let lblHint = NSTextField(wrappingLabelWithString: "")
     var numCols: NumBox!, numSize: NumBox!, numOpacity: NumBox!
+    var numDropDelay: NumBox!, numHideDelay: NumBox!
+    let cmbDropPos = NSPopUpButton()
+    let cmbDropTrigger = NSPopUpButton()
+    static let dropPositions = ["center", "left", "right"]
+    static let dropTriggers = ["dwell", "shake"]
     let chkDrop = NSButton(checkboxWithTitle: "画面の上から出す（ドロップダウン）", target: nil, action: nil)
     var editors: [NSView] = []
     var baseTops: [(NSView, CGFloat)] = []
@@ -141,7 +150,7 @@ final class SettingsController: NSObject, NSWindowDelegate, NSTableViewDataSourc
         self.configURL = configURL
         self.onSaved = onSaved
         cfg = current.clone()
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 668, height: 560),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 668, height: 628),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         super.init()
         window.title = "VirtualDeck 設定"
@@ -208,17 +217,17 @@ final class SettingsController: NSObject, NSWindowDelegate, NSTableViewDataSourc
             guard let self = self, self.table.selectedRow >= 0 else { return }
             self.toggleEnabled(self.table.selectedRow)
         }
-        let scroll = NSScrollView(frame: NSRect(x: 12, y: 32, width: 236, height: 426))
+        let scroll = NSScrollView(frame: NSRect(x: 12, y: 32, width: 236, height: 494))
         scroll.documentView = table
         scroll.hasVerticalScroller = true
         scroll.borderType = .bezelBorder
         content.addSubview(scroll)
 
-        button("＋追加", 12, 466, 58, #selector(addItem))
-        button("複製", 74, 466, 50, #selector(duplicateItem))
-        button("削除", 128, 466, 50, #selector(deleteItem))
-        button("▲", 186, 466, 28, #selector(moveUp))
-        button("▼", 220, 466, 28, #selector(moveDown))
+        button("＋追加", 12, 534, 58, #selector(addItem))
+        button("複製", 74, 534, 50, #selector(duplicateItem))
+        button("削除", 128, 534, 50, #selector(deleteItem))
+        button("▲", 186, 534, 28, #selector(moveUp))
+        button("▼", 220, 534, 28, #selector(moveDown))
 
         // ---- 右: 選択中ボタンの編集 ----
         let lx: CGFloat = 268, fx: CGFloat = 334
@@ -303,17 +312,41 @@ final class SettingsController: NSObject, NSWindowDelegate, NSTableViewDataSourc
         numOpacity = NumBox(20, 100, Int((cfg.opacity * 100).rounded()), step: 5, x: fx + 14, y: 463, in: content)
         chkDrop.frame = NSRect(x: 424, y: 464, width: 240, height: 20)
         chkDrop.state = cfg.dropdown ? .on : .off
-        chkDrop.toolTip = "普段は隠しておき、画面上端の中央にカーソルを当てると上から降りてきます"
+        chkDrop.toolTip = "普段は隠しておき、画面上端にカーソルを当てると上から降りてきます"
         content.addSubview(chkDrop)
+        chkDrop.target = self
+        chkDrop.action = #selector(updateDropUI)
+
+        // ドロップダウンの細かい設定
+        label("出る位置", lx, 503, 64)
+        cmbDropPos.addItems(withTitles: ["上の中央", "上の左端", "上の右端"])
+        cmbDropPos.frame = NSRect(x: fx - 2, y: 498, width: 114, height: 26)
+        cmbDropPos.selectItem(at: max(0, Self.dropPositions.firstIndex(of: cfg.dropPosition) ?? 0))
+        content.addSubview(cmbDropPos)
+        label("出し方", 460, 503, 50)
+        cmbDropTrigger.addItems(withTitles: ["上端に留まる", "上端で左右にゆする"])
+        cmbDropTrigger.frame = NSRect(x: 512, y: 498, width: 146, height: 26)
+        cmbDropTrigger.selectItem(at: max(0, Self.dropTriggers.firstIndex(of: cfg.dropTrigger) ?? 0))
+        cmbDropTrigger.toolTip = "「ゆする」は、上端でカーソルを左右に素早く3回ほど往復させると出ます。うっかり出るのを防げます"
+        cmbDropTrigger.target = self
+        cmbDropTrigger.action = #selector(updateDropUI)
+        content.addSubview(cmbDropTrigger)
+        label("出るまで ms", lx, 537, 80)
+        numDropDelay = NumBox(0, 3000, cfg.dropDelay, step: 50, x: fx + 14, y: 534, in: content)
+        numDropDelay.field.toolTip = "「上端に留まる」のとき、何ミリ秒留まったら出すか（1000 = 1秒）"
+        label("引っ込むまで ms", 460, 537, 104)
+        numHideDelay = NumBox(100, 5000, cfg.hideDelay, step: 50, x: 568, y: 534, in: content)
+        numHideDelay.field.toolTip = "カーソルがボタン板から離れて何ミリ秒で引っ込むか"
+        updateDropUI()
 
         // ---- 下部ボタン ----
-        let sep2 = NSBox(frame: NSRect(x: 0, y: 506, width: 668, height: 1)); sep2.boxType = .separator
+        let sep2 = NSBox(frame: NSRect(x: 0, y: 574, width: 668, height: 1)); sep2.boxType = .separator
         content.addSubview(sep2)
-        button("JSONを直接編集", 12, 518, 126, #selector(openJson))
-        button("初期設定に戻す", 150, 518, 120, #selector(resetToDefault))
-        button("適用", 374, 518, 64, #selector(apply))
-        button("キャンセル", 448, 518, 84, #selector(cancel))
-        let ok = button("保存して閉じる", 542, 518, 114, #selector(saveAndClose))
+        button("JSONを直接編集", 12, 586, 126, #selector(openJson))
+        button("初期設定に戻す", 150, 586, 120, #selector(resetToDefault))
+        button("適用", 374, 586, 64, #selector(apply))
+        button("キャンセル", 448, 586, 84, #selector(cancel))
+        let ok = button("保存して閉じる", 542, 586, 114, #selector(saveAndClose))
         ok.bezelColor = .controlAccentColor
         ok.keyEquivalent = "s"
         ok.keyEquivalentModifierMask = .command
@@ -350,6 +383,14 @@ final class SettingsController: NSObject, NSWindowDelegate, NSTableViewDataSourc
     }
 
     @objc func checkClicked(_ sender: NSButton) { toggleEnabled(sender.tag) }
+
+    @objc func updateDropUI() {
+        let on = chkDrop.state == .on
+        cmbDropPos.isEnabled = on
+        cmbDropTrigger.isEnabled = on
+        numHideDelay.isEnabled = on
+        numDropDelay.isEnabled = on && cmbDropTrigger.indexOfSelectedItem == 0 // ゆするときは時間を使わない
+    }
 
     func toggleEnabled(_ row: Int) {
         guard row >= 0 && row < cfg.items.count else { return }
@@ -623,6 +664,10 @@ final class SettingsController: NSObject, NSWindowDelegate, NSTableViewDataSourc
         cfg.size = numSize.value_
         cfg.opacity = Double(numOpacity.value_) / 100
         cfg.dropdown = chkDrop.state == .on
+        cfg.dropPosition = Self.dropPositions[max(0, cmbDropPos.indexOfSelectedItem)]
+        cfg.dropTrigger = Self.dropTriggers[max(0, cmbDropTrigger.indexOfSelectedItem)]
+        cfg.dropDelay = numDropDelay.value_
+        cfg.hideDelay = numHideDelay.value_
         do {
             try ConfigIO.save(configURL, cfg)
             onSaved()
@@ -655,6 +700,11 @@ final class SettingsController: NSObject, NSWindowDelegate, NSTableViewDataSourc
             self.numSize.value_ = self.cfg.size
             self.numOpacity.value_ = Int((self.cfg.opacity * 100).rounded())
             self.chkDrop.state = self.cfg.dropdown ? .on : .off
+            self.cmbDropPos.selectItem(at: max(0, Self.dropPositions.firstIndex(of: self.cfg.dropPosition) ?? 0))
+            self.cmbDropTrigger.selectItem(at: max(0, Self.dropTriggers.firstIndex(of: self.cfg.dropTrigger) ?? 0))
+            self.numDropDelay.value_ = self.cfg.dropDelay
+            self.numHideDelay.value_ = self.cfg.hideDelay
+            self.updateDropUI()
             self.select(self.cfg.items.isEmpty ? -1 : 0)
         }
     }

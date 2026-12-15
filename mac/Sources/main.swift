@@ -148,7 +148,39 @@ if let bid = Bundle.main.bundleIdentifier,
     exit(0)
 }
 
-let app = NSApplication.shared
+/// 予期しないエラーは error.log（設定フォルダ）に残して、アプリは続行する
+enum ErrorLog {
+    static var url: URL { DeckUtil.baseDir.appendingPathComponent("error.log") }
+
+    static func write(_ text: String) {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        let entry = f.string(from: Date()) + "\n" + text + "\n\n"
+        guard let data = entry.data(using: .utf8) else { return }
+        if let h = try? FileHandle(forWritingTo: url) {
+            h.seekToEndOfFile(); h.write(data); try? h.close()
+        } else {
+            try? data.write(to: url)
+        }
+    }
+
+    static func describe(_ e: NSException) -> String {
+        "\(e.name.rawValue): \(e.reason ?? "")\n" + e.callStackSymbols.joined(separator: "\n")
+    }
+}
+
+final class DeckApplication: NSApplication {
+    // イベント処理中に起きた例外はここに来る（既定では記録して続行するだけなので、ログに残して知らせる）
+    override func reportException(_ e: NSException) {
+        ErrorLog.write(ErrorLog.describe(e))
+        Toast.show("VirtualDeck: エラーが発生しました", (e.reason ?? e.name.rawValue) + "\n詳細は設定フォルダの error.log に記録しました。", error: true)
+    }
+}
+
+// 受け止めきれずに終了する例外も、終了前に記録だけはしておく
+NSSetUncaughtExceptionHandler { e in ErrorLog.write("（終了）" + ErrorLog.describe(e)) }
+
+let app = DeckApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
 app.setActivationPolicy(.accessory) // Dock に出さない（メニューバーに常駐）
