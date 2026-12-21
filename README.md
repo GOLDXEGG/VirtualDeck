@@ -224,12 +224,14 @@ VirtualDeck/
 │  ├─ SettingsForm.cs    設定画面
 │  ├─ build.ps1          ビルドスクリプト
 │  ├─ startup.ps1        自動起動の登録／解除
+│  ├─ uninstall.ps1      アンインストーラ
 │  ├─ assets/            アプリのアイコンとスクリーンショット
 │  └─ icons/             ボタン用の画像を置く場所
 └─ mac/                  macOS 版
    ├─ Sources/           Swift のソース（各ファイルの役割は mac/README.md）
    ├─ Info.plist         アプリの情報
    ├─ build.sh           ビルドスクリプト
+   ├─ uninstall.sh       アンインストーラ
    └─ assets/            スクリーンショット
 ```
 
@@ -240,6 +242,34 @@ VirtualDeck/
 - Windows: 管理者権限で動いているアプリ（タスクマネージャーなど）には、Windows の仕組み上キー操作を送れません
 - Mac: パスワード入力欄など、ほかのアプリからの入力を受け付けない欄には `keys` / `text` が届きません
 - 一部のゲームなど、独自の方法でキー入力を読むアプリでは `keys` が効かないことがあります
+
+## アンインストール
+
+### Windows
+
+`windows` フォルダで実行します。
+
+```powershell
+.\uninstall.ps1        # 確認しながら消す（ボタンの設定を消すかも聞く）
+.\uninstall.ps1 -Yes   # 自動起動と VirtualDeck.exe だけ消す（deck.json などは残す）
+.\uninstall.ps1 -All   # ボタンの設定・画像も含めて全部消す
+```
+
+自動起動の登録を外して終了させ、`VirtualDeck.exe` と、実行中に作られた `deck.json`・`deck.pos`・`icons/` の画像などを消します。
+ソースコードは残るので、不要ならリポジトリのフォルダごと削除してください。
+
+### Mac
+
+`mac` フォルダで実行します。
+
+```sh
+./uninstall.sh          # 確認しながら消す（ボタンの設定を消すかも聞く）
+./uninstall.sh --yes    # アプリだけ消す（ボタンの設定は残す）
+./uninstall.sh --all    # ボタンの設定・画像も含めて全部消す
+```
+
+ログイン時の自動起動を外して終了させ、`/Applications/VirtualDeck.app`・`mac/build/`・アクセシビリティの許可・
+`~/Library/Application Support/VirtualDeck/` を消します。
 
 ## ライセンス
 
