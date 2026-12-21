@@ -140,6 +140,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 // ---- 起動 ----
+// VirtualDeck --login on/off ：ログイン時に自動で起動の登録だけして終わる（メニューの項目と同じ。uninstall.sh が使う）
+if let i = CommandLine.arguments.firstIndex(of: "--login"), i + 1 < CommandLine.arguments.count {
+    do { try Startup.set(CommandLine.arguments[i + 1] == "on") } catch { print("失敗: \(error.localizedDescription)") }
+    print("--login の結果: ログイン時に自動で起動は" + (Startup.isEnabled ? "オン" : "オフ"))
+    exit(0)
+}
+
 // 2つ目は起動しない（すでに動いているほうに設定画面を出させる）
 let me = NSRunningApplication.current
 if let bid = Bundle.main.bundleIdentifier,
@@ -180,12 +187,6 @@ final class DeckApplication: NSApplication {
 // 受け止めきれずに終了する例外も、終了前に記録だけはしておく
 NSSetUncaughtExceptionHandler { e in ErrorLog.write("（終了）" + ErrorLog.describe(e)) }
 
-// VirtualDeck --login on/off ：ログイン時に自動で起動の登録だけして終わる（メニューの項目と同じ。uninstall.sh が使う）
-if let i = CommandLine.arguments.firstIndex(of: "--login"), i + 1 < CommandLine.arguments.count {
-    do { try Startup.set(CommandLine.arguments[i + 1] == "on") } catch { print("失敗: \(error.localizedDescription)") }
-    print("--login の結果: ログイン時に自動で起動は" + (Startup.isEnabled ? "オン" : "オフ"))
-    exit(0)
-}
 
 let app = DeckApplication.shared
 let delegate = AppDelegate()
